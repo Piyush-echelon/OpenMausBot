@@ -29,8 +29,20 @@ export function packageLinuxArch(platform = process.platform, arch = process.arc
   return target;
 }
 
+export function packageWinArch(platform = process.platform, arch = process.arch, env = process.env) {
+  const target = env.OMB_PACKAGE_WIN_ARCH;
+  if (!target) return arch;
+  if (platform !== "win32" || !["x64", "arm64"].includes(target)) {
+    throw new Error("OMB_PACKAGE_WIN_ARCH must be x64 or arm64 on Windows");
+  }
+  if (target !== arch) {
+    throw new Error(`Windows ${target} packaging must run on a native ${target} host: Electron and native modules need architecture-specific artifacts`);
+  }
+  return target;
+}
+
 export function targetsForPreparation({ current = false, target, platform = process.platform, arch = process.arch, env = process.env } = {}) {
-  const packageTarget = packageLinuxArch(platform, arch, env);
+  const packageTarget = platform === "win32" ? packageWinArch(platform, arch, env) : packageLinuxArch(platform, arch, env);
   const targets = target ? [target] : current || platform !== "darwin" ? [`${platform}-${packageTarget}`] : ["darwin-arm64", "darwin-x64"];
   for (const value of targets) browserBundleSpec(value);
   return targets;
@@ -111,7 +123,8 @@ export function verifyBrowserBundle(directory, target) {
   const chrome = readFileSync(paths.chrome);
   verifyAssetBytes(engine, spec.engine);
   if (sha256(chrome) !== spec.chrome.executableSha256) throw new Error("Browser executable failed pinned SHA-256 verification");
-  if (executableTarget(engine) !== target || executableTarget(chrome) !== target) throw new Error(`Browser executable architecture does not match ${target}`);
+  const expectedBinaryTarget = spec.binaryTarget ?? target;
+  if (executableTarget(engine) !== expectedBinaryTarget || executableTarget(chrome) !== expectedBinaryTarget) throw new Error(`Browser executable architecture does not match ${expectedBinaryTarget}`);
   verifyBundleInventory(directory, files);
   return manifest;
 }

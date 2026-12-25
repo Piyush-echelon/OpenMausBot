@@ -105,6 +105,13 @@ const PINNED_ASSETS = {
     binarySha256: "76b2805253d0d6ffacb092a7acfbee99e7af6917835c0c5410e23f3ef5052da2",
     archive: false,
   },
+  "win32-arm64": {
+    name: "cloudflared-windows-amd64.exe",
+    sha256: "76b2805253d0d6ffacb092a7acfbee99e7af6917835c0c5410e23f3ef5052da2",
+    binarySha256: "76b2805253d0d6ffacb092a7acfbee99e7af6917835c0c5410e23f3ef5052da2",
+    binaryTarget: "win32-x64",
+    archive: false,
+  },
 };
 
 const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -117,11 +124,11 @@ function executableFixture(target) {
   } else if (target === "linux-x64" || target === "linux-arm64") {
     Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1]).copy(bytes);
     bytes.writeUInt16LE(target === "linux-arm64" ? 183 : 62, 18);
-  } else if (target === "win32-x64") {
+  } else if (target === "win32-x64" || target === "win32-arm64") {
     bytes.write("MZ", 0, "ascii");
     bytes.writeUInt32LE(0x40, 0x3c);
     bytes.write("PE\0\0", 0x40, "binary");
-    bytes.writeUInt16LE(0x8664, 0x44);
+    bytes.writeUInt16LE(target === "win32-arm64" ? 0xaa64 : 0x8664, 0x44);
   }
   return bytes;
 }
@@ -131,7 +138,8 @@ describe("pinned cloudflared packaging", () => {
     expect(targetsForHost("darwin")).toEqual(["darwin-arm64", "darwin-x64"]);
     expect(targetsForHost("linux", {})).toEqual(["linux-x64"]);
     expect(targetsForHost("linux", { OMB_PACKAGE_LINUX_ARCH: "arm64" })).toEqual(["linux-arm64"]);
-    expect(targetsForHost("win32")).toEqual(["win32-x64"]);
+    expect(targetsForHost("win32", {})).toEqual(["win32-x64"]);
+    expect(targetsForHost("win32", { OMB_PACKAGE_WIN_ARCH: "arm64" })).toEqual(["win32-arm64"]);
     expect(() => targetsForHost("freebsd")).toThrow(/unsupported/);
   });
 
@@ -141,6 +149,7 @@ describe("pinned cloudflared packaging", () => {
     expect(targetForCurrentHost("linux", "x64")).toBe("linux-x64");
     expect(targetForCurrentHost("linux", "arm64")).toBe("linux-arm64");
     expect(targetForCurrentHost("win32", "x64")).toBe("win32-x64");
+    expect(targetForCurrentHost("win32", "arm64")).toBe("win32-arm64");
     expect(targetsForPreparation({ current: true, platform: "darwin", arch: "arm64" })).toEqual([
       "darwin-arm64",
     ]);
@@ -204,6 +213,11 @@ describe("pinned cloudflared packaging", () => {
     const other = target === "linux-arm64" ? "linux-x64" : "linux-arm64";
     expect(() => verifyPinnedBinary(bytes, other)).toThrow(/architecture mismatch/);
     expect(() => verifyPinnedBinary(bytes, target)).toThrow(/SHA-256 verification/);
+  });
+
+  it("requires the pinned win32-x64 binary for win32-arm64 (Prism emulation)", () => {
+    expect(() => verifyPinnedBinary(executableFixture("win32-x64"), "win32-arm64")).toThrow(/SHA-256 verification/);
+    expect(() => verifyPinnedBinary(executableFixture("win32-arm64"), "win32-arm64")).toThrow(/architecture mismatch/);
   });
 
   it("does not mistake 32-bit, big-endian, truncated or unsupported ELF files for ARM64", () => {

@@ -23,7 +23,7 @@ export function duckdbInstall(root, { version, rootVersion = version, platform =
   const native = `node-bindings-${platform}-${arch}`;
   writeDuckdbPackage(path.join(scope, native), native, version, nativeFiles ?? { "duckdb.node": "node", [platform === "win32" ? "duckdb.dll" : platform === "darwin" ? "libduckdb.dylib" : "libduckdb.so"]: "lib" });
   const resvg = path.join(nodeModules, "@resvg");
-  const target = { "darwin-arm64": "darwin-arm64", "darwin-x64": "darwin-x64", "win32-x64": "win32-x64-msvc", "linux-x64": "linux-x64-gnu", "linux-arm64": "linux-arm64-gnu" }[`${platform}-${arch}`];
+  const target = { "darwin-arm64": "darwin-arm64", "darwin-x64": "darwin-x64", "win32-x64": "win32-x64-msvc", "win32-arm64": "win32-arm64-msvc", "linux-x64": "linux-x64-gnu", "linux-arm64": "linux-arm64-gnu" }[`${platform}-${arch}`];
   const resvgNative = `resvg-js-${target}`;
   writeDuckdbPackage(path.join(resvg, "resvg-js"), "resvg-js", resvgVersion, { "index.js": "module.exports = require('./js-binding.js');" }, "@resvg");
   writeDuckdbPackage(path.join(resvg, resvgNative), resvgNative, resvgVersion, { [`resvgjs.${target}.node`]: resvgBinary }, "@resvg");
@@ -31,7 +31,7 @@ export function duckdbInstall(root, { version, rootVersion = version, platform =
   writeDuckdbPackage(path.join(onePassword, "sdk"), "sdk", onePasswordVersion, { "dist/sdk.js": "module.exports = require('@1password/sdk-core');" }, "@1password");
   fs.writeFileSync(path.join(onePassword, "sdk", "package.json"), JSON.stringify({ name: "@1password/sdk", version: onePasswordVersion, dependencies: { "@1password/sdk-core": onePasswordVersion } }));
   writeDuckdbPackage(path.join(onePassword, "sdk-core"), "sdk-core", onePasswordVersion, { "nodejs/core.js": "module.exports = {};", "nodejs/core_bg.wasm": Buffer.from([0, 97, 115, 109]) }, "@1password");
-  if (cursorSdkVersion) {
+  if (cursorSdkVersion && !(platform === "win32" && arch === "arm64")) {
     const cursor = path.join(nodeModules, "@cursor");
     writeDuckdbPackage(path.join(cursor, "sdk"), "sdk", cursorSdkVersion, { "dist/cjs/index.js": "module.exports = {};" }, "@cursor");
     const cursorNative = cursorPlatformPackage(platform, arch);

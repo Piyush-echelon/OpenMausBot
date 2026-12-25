@@ -26,9 +26,23 @@ permissions:
 
 jobs:
   package:
-    name: NSIS installer
-    runs-on: windows-latest
+    name: NSIS installer (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+            unpacked: release/win-unpacked
+            script: package:win
+            artifact: windows-installer
+          - arch: arm64
+            runner: windows-11-arm
+            unpacked: release/win-arm64-unpacked
+            script: package:win:arm64
+            artifact: windows-arm64-installer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,16 +60,17 @@ jobs:
       - name: clean build outputs
         shell: bash
         run: rm -rf dist dist-server release
-      - run: pnpm package:win
+      - run: pnpm ${{ matrix.script }}
       - name: Verify the bundled browser with an empty home
-        run: node scripts/smoke-browser-bundle.mjs --resources "${{ github.workspace }}/release/win-unpacked/resources"
+        run: node scripts/smoke-browser-bundle.mjs --resources "${{ github.workspace }}/${{ matrix.unpacked }}/resources" --target "win32-${{ matrix.arch }}"
       - name: Verify the packaged server discovers its browser
         env:
-          OMB_SMOKE_DIST: ${{ github.workspace }}/release/win-unpacked/resources/server
-        run: node scripts/smoke-packaged-server.mjs --browser-bundle "${{ github.workspace }}/release/win-unpacked/resources/browser-engine"
+          OMB_SMOKE_DIST: ${{ github.workspace }}/${{ matrix.unpacked }}/resources/server
+        run: node scripts/smoke-packaged-server.mjs --browser-bundle "${{ github.workspace }}/${{ matrix.unpacked }}/resources/browser-engine"
       - name: report what was built
         shell: bash
         run: |
+          echo "arch:    ${{ matrix.arch }}"
           echo "version: $(node -p "require('./package.json').version")"
           echo "commit:  $(git rev-parse HEAD)"
           ls -lh release/*.exe release/*.yml 2>/dev/null || true
@@ -67,7 +82,7 @@ jobs:
       - name: verify the packaged tree
         shell: bash
         run: |
-          res=release/win-unpacked/resources
+          res="${{ matrix.unpacked }}/resources"
           fail=0
           # missing → utilityProcess.fork fails → the 🐭 "Couldn't start the
           # bot server" page
@@ -76,7 +91,13 @@ jobs:
           [ -f "$res/server/desktop-entry.mjs" ] || { echo "::error::missing $res/server/desktop-entry.mjs"; fail=1; }
           # package.json "main" is electron/boot.mjs, which loads main.mjs: a missing or broken entry
           # inside app.asar is an app that never opens. The packed exe reads its own asar as Node.
-          exe=release/win-unpacked/OpenMausBot.exe
+          exe="${{ matrix.unpacked }}/OpenMausBot.exe"
+          actual_arch=$(node --input-type=module -e "import { readFileSync } from 'node:fs'; import { executableTarget } from './scripts/prepare-cloudflared.mjs'; console.log(executableTarget(readFileSync(process.argv[1])));" "$exe")
+          [ "$actual_arch" = "win32-${{ matrix.arch }}" ] || {
+            echo "::error::$exe targets $actual_arch, expected win32-${{ matrix.arch }}"; fail=1; }
+          cua_arch=$(node --input-type=module -e "import { readFileSync } from 'node:fs'; import { executableTarget } from './scripts/prepare-cloudflared.mjs'; console.log(executableTarget(readFileSync(process.argv[1])));" "$res/cua-driver.exe")
+          [ "$cua_arch" = "win32-${{ matrix.arch }}" ] || {
+            echo "::error::$res/cua-driver.exe targets $cua_arch, expected win32-${{ matrix.arch }}"; fail=1; }
           for entry in boot.mjs main-compile-cache.mjs main.mjs; do
             ELECTRON_RUN_AS_NODE=1 "$exe" --check "$res/app.asar/electron/$entry" || {
               echo "::error::app.asar/electron/$entry is missing or does not parse"; fail=1; }
@@ -120,7 +141,7 @@ jobs:
       - name: start the packaged server
         shell: bash
         run: |
-          res=release/win-unpacked/resources
+          res="${{ matrix.unpacked }}/resources"
           HOME="$RUNNER_TEMP/omb-smoke" USERPROFILE="$RUNNER_TEMP/omb-smoke" \
             OMB_PORT=21987 node "$res/server/index.js" > "$RUNNER_TEMP/server.log" 2>&1 &
           pid=$!
@@ -140,7 +161,7 @@ jobs:
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: windows-installer
+          name: ${{ matrix.artifact }}
           path: |
             release/*.exe
             release/*.exe.blockmap

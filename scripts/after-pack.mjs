@@ -52,6 +52,7 @@ async function validateCloudflared(resources, platform, arch, required) {
   const allowed = {
     darwin: new Set(["darwin-arm64", "darwin-x64"]),
     linux: new Set([`linux-${arch}`]),
+    // Cloudflare publishes no Windows ARM64 build; arm64 runs win32-x64 under Prism.
     win32: new Set(["win32-x64"]),
   }[platform];
   if (!allowed?.has(target)) {

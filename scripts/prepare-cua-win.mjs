@@ -10,22 +10,34 @@ import { build } from "esbuild";
 import { probeCuaVersion, windowsRunnerFacts } from "./cua-binary-version.mjs";
 import { createBackgroundExecutable } from "./cua-windows-background.mjs";
 
-if (process.platform !== "win32" || process.arch !== "x64") throw new Error("prepare-cua-win requires Windows x64");
+if (process.platform !== "win32" || (process.arch !== "x64" && process.arch !== "arm64")) {
+  throw new Error("prepare-cua-win requires Windows x64 or arm64");
+}
 
+const arch = process.arch;
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const run = promisify(execFile);
-const stage = join(root, "dist-native", "cua-win32-x64");
+const stage = join(root, "dist-native", `cua-win32-${arch}`);
+const nativePackageName = `cua-driver-win32-${arch}-msvc`;
 const sdkEntry = fileURLToPath(import.meta.resolve("@trycua/cua-driver"));
 const sdkRoot = realpathSync(join(dirname(sdkEntry), ".."));
 const dependencyRoot = join(sdkRoot, "..", "..");
 const sdkPackage = JSON.parse(await readFile(join(sdkRoot, "package.json"), "utf8"));
 const expectedVersion = String(sdkPackage.version);
 
-const release = {
-  version: "0.63.3",
-  file: "cua-driver-rs-0.63.3-windows-x86_64-binary.zip",
-  sha256: "8396507389f65ba446cf49a7680e6019b05cd8f39463711ce3b411664e1fb150",
+const releases = {
+  x64: {
+    version: "0.63.3",
+    file: "cua-driver-rs-0.63.3-windows-x86_64-binary.zip",
+    sha256: "8396507389f65ba446cf49a7680e6019b05cd8f39463711ce3b411664e1fb150",
+  },
+  arm64: {
+    version: "0.63.3",
+    file: "cua-driver-rs-0.63.3-windows-arm64-binary.zip",
+    sha256: "9916b0bcb9441da0fbe2886f5042f3e7985da0520a155a37ccc084522016ee17",
+  },
 };
+const release = releases[arch];
 
 if (expectedVersion !== release.version) {
   throw new Error(
@@ -37,7 +49,7 @@ if (expectedVersion !== release.version) {
 const reported = ({ version, why }) => (version ? `it reports ${version}` : why);
 
 async function officialBinary() {
-  const cache = join(root, "node_modules", ".cache", "openmausbot", `cua-driver-${release.version}-win`);
+  const cache = join(root, "node_modules", ".cache", "openmausbot", `cua-driver-${release.version}-win-${arch}`);
   const cachedBinary = join(cache, "cua-driver.exe");
   if (existsSync(cachedBinary) && (await probeCuaVersion(cachedBinary, { attempts: 1 })).version === expectedVersion) return cachedBinary;
 
@@ -87,10 +99,10 @@ if (process.env.CUA_DRIVER_PATH) {
   }
   binary = process.env.CUA_DRIVER_PATH;
 } else {
-  const nativePackage = join(dependencyRoot, "@trycua", "cua-driver-win32-x64-msvc");
+  const nativePackage = join(dependencyRoot, "@trycua", nativePackageName);
   if (!existsSync(nativePackage)) {
     throw new Error(
-      `required CUA win32-x64 native package is missing — is pnpm.supportedArchitectures.cpu set in package.json?`,
+      `required CUA win32-${arch} native package is missing — is supportedArchitectures.cpu set in pnpm-workspace.yaml?`,
     );
   }
   const candidate = join(realpathSync(nativePackage), "cua_driver.exe");
@@ -116,10 +128,10 @@ await copyFile(binary, join(stage, "cua-driver.exe"));
 await writeFile(join(stage, "cua-driver-background.exe"), createBackgroundExecutable(await readFile(binary)));
 
 const nativeDir = join(stage, "cua-sdk", "native");
-const winNativePackage = join(dependencyRoot, "@trycua", "cua-driver-win32-x64-msvc");
+const winNativePackage = join(dependencyRoot, "@trycua", nativePackageName);
 if (!existsSync(winNativePackage)) {
   throw new Error(
-    `required CUA win32-x64 native package is missing`,
+    `required CUA win32-${arch} native package is missing`,
   );
 }
 await mkdir(nativeDir, { recursive: true });
@@ -165,4 +177,4 @@ await writeFile(
   ),
 );
 
-console.log(`Staged CUA for win32-x64 from ${binary}`);
+console.log(`Staged CUA for win32-${arch} from ${binary}`);

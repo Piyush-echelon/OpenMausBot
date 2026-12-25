@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { browserBundlePaths, browserBundleSpec, CHROME_VERSION, SUPPORTED_BROWSER_TARGETS } from "../server/browser-bundle-release.ts";
 import { resolveAgentBrowserReleaseAsset } from "../server/browser-engine-release.ts";
-import { BROWSER_LICENSE_FILES, archiveListingCommand, archiveMemberRefusal, browserExtractionCommand, bundleInventory, checkArchiveMembers, extractCheckedArchive, packageLinuxArch, parsePrepareBrowserArgs, releaseBytes, stageBrowserTarget, targetsForPreparation, verifyAssetBytes, verifyBrowserBundle, verifyBundleInventory } from "./prepare-browser.mjs";
+import { BROWSER_LICENSE_FILES, archiveListingCommand, archiveMemberRefusal, browserExtractionCommand, bundleInventory, checkArchiveMembers, extractCheckedArchive, packageLinuxArch, packageWinArch, parsePrepareBrowserArgs, releaseBytes, stageBrowserTarget, targetsForPreparation, verifyAssetBytes, verifyBrowserBundle, verifyBundleInventory } from "./prepare-browser.mjs";
 
 const fixtures = [];
 function fixture() { const root = mkdtempSync(join(tmpdir(), "omb-browser-prepare-test-")); fixtures.push(root); return root; }
@@ -14,19 +14,20 @@ afterEach(() => { vi.unstubAllGlobals(); for (const root of fixtures.splice(0)) 
 describe("pinned desktop browser preparation", () => {
   it("pins the exact headless vendor archives for only shipped targets", () => {
     expect(CHROME_VERSION).toBe("153.0.8010.47");
-    expect(SUPPORTED_BROWSER_TARGETS).toEqual(["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-x64"]);
+    expect(SUPPORTED_BROWSER_TARGETS).toEqual(["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-arm64", "win32-x64"]);
     const pins = {
       "darwin-arm64": [98668949, "6d28839675b6f22dbd7ba8775dbdabcae7a5be37b482380b27b12f05b748b955"],
       "darwin-x64": [103712919, "aa178547f9751fbcf413e0f57915ddb72e83064d4d1c4a29dc1719b169f9cc2f"],
       "linux-arm64": [120245582, "af0931a58d6bab688112d5ca1f7abd6d95c0b8a296ef34637f272795787774d7"],
       "linux-x64": [119695587, "7728775cf4a35464cd81c8eea2d44d6d32ccc0bd1edfa75aea7f32d146963d63"],
+      "win32-arm64": [120466147, "9f405cfaf7bc08bf9e046e653cd3086c0faa1d4e25907de857f7e7f093a20122"],
       "win32-x64": [120466147, "9f405cfaf7bc08bf9e046e653cd3086c0faa1d4e25907de857f7e7f093a20122"],
     };
     for (const target of SUPPORTED_BROWSER_TARGETS) {
       const spec = browserBundleSpec(target);
       expect([spec.chrome.bytes, spec.chrome.sha256]).toEqual(pins[target]);
       expect(spec.chrome.url).toMatch(/^https:\/\/storage.googleapis.com\/chrome-for-testing-public\/153\.0\.8010\.47\/[^/]+\/chrome-headless-shell-[^/]+\.zip$/);
-      const [platform, arch] = target.split("-");
+      const [platform, arch] = (spec.binaryTarget ?? target).split("-");
       const engine = resolveAgentBrowserReleaseAsset(platform, arch);
       expect(spec.engine).toMatchObject({ bytes: engine.bytes, sha256: engine.sha256, asset: engine.asset });
       expect(spec.chrome.license).toMatch(/LICENSE\.headless_shell$/);
@@ -37,14 +38,19 @@ describe("pinned desktop browser preparation", () => {
     expect(targetsForPreparation({ platform: "darwin", arch: "arm64" })).toEqual(["darwin-arm64", "darwin-x64"]);
     expect(targetsForPreparation({ platform: "darwin", arch: "arm64", current: true })).toEqual(["darwin-arm64"]);
     expect(targetsForPreparation({ platform: "win32", arch: "x64" })).toEqual(["win32-x64"]);
+    expect(targetsForPreparation({ platform: "win32", arch: "arm64" })).toEqual(["win32-arm64"]);
+    expect(targetsForPreparation({ platform: "win32", arch: "arm64", env: { OMB_PACKAGE_WIN_ARCH: "arm64" } })).toEqual(["win32-arm64"]);
+    expect(() => targetsForPreparation({ platform: "win32", arch: "x64", env: { OMB_PACKAGE_WIN_ARCH: "arm64" } })).toThrow(/native arm64 host/);
+    expect(() => targetsForPreparation({ platform: "win32", arch: "arm64", env: { OMB_PACKAGE_WIN_ARCH: "x64" } })).toThrow(/native x64 host/);
+    expect(() => packageWinArch("darwin", "arm64", { OMB_PACKAGE_WIN_ARCH: "arm64" })).toThrow(/on Windows/);
     expect(targetsForPreparation({ target: "linux-x64" })).toEqual(["linux-x64"]);
     expect(targetsForPreparation({ platform: "linux", arch: "arm64" })).toEqual(["linux-arm64"]);
     expect(targetsForPreparation({ platform: "linux", arch: "arm64", env: { OMB_PACKAGE_LINUX_ARCH: "arm64" } })).toEqual(["linux-arm64"]);
     expect(() => targetsForPreparation({ platform: "linux", arch: "x64", env: { OMB_PACKAGE_LINUX_ARCH: "arm64" } })).toThrow(/native arm64 host/);
     expect(() => targetsForPreparation({ platform: "linux", arch: "arm64", env: { OMB_PACKAGE_LINUX_ARCH: "x64" } })).toThrow(/native x64 host/);
     expect(() => packageLinuxArch("darwin", "arm64", { OMB_PACKAGE_LINUX_ARCH: "arm64" })).toThrow(/on Linux/);
-    for (const target of ["win32-arm64", "../darwin-arm64", "freebsd-x64"]) expect(() => browserBundleSpec(target)).toThrow(/Unsupported/);
-    expect(() => targetsForPreparation({ platform: "win32", arch: "arm64" })).toThrow(/Unsupported/);
+    for (const target of ["win32-ia32", "../darwin-arm64", "freebsd-x64"]) expect(() => browserBundleSpec(target)).toThrow(/Unsupported/);
+    expect(() => targetsForPreparation({ platform: "win32", arch: "ia32" })).toThrow(/Unsupported/);
   });
 
   it("has stable resource-relative paths on every platform", () => {

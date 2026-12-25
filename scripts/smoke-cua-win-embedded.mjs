@@ -16,7 +16,7 @@ if (process.platform !== "win32") {
   process.exit(1);
 }
 
-const stage = join(import.meta.dirname, "..", "dist-native", "cua-win32-x64");
+const stage = join(import.meta.dirname, "..", "dist-native", `cua-win32-${process.arch}`);
 const binary = join(stage, "cua-driver.exe");
 const background = join(stage, "cua-driver-background.exe");
 const bundle = join(stage, "cua-sdk", "cua-sdk.mjs");

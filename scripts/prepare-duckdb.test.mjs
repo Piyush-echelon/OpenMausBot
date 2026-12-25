@@ -74,7 +74,9 @@ describe("the pin", () => {
     expect(targetsFor("linux", { OMB_DUCKDB_ARCH: "arm64" })).toEqual([{ platform: "linux", arch: "arm64" }]);
     expect(targetsFor("linux", { OMB_DUCKDB_ARCH: "x64" })).toEqual([{ platform: "linux", arch: "x64" }]);
     expect(() => targetsFor("linux", { OMB_DUCKDB_ARCH: "amd64" })).toThrow(/OMB_DUCKDB_ARCH/);
-    expect(targetsFor("win32", { OMB_DUCKDB_ARCH: "arm64" })).toEqual([{ platform: "win32", arch: "x64" }]);
+    expect(targetsFor("win32", { OMB_DUCKDB_ARCH: "arm64" })).toEqual([{ platform: "win32", arch: "arm64" }]);
+    expect(targetsFor("win32", { OMB_DUCKDB_ARCH: "x64" })).toEqual([{ platform: "win32", arch: "x64" }]);
+    expect(() => targetsFor("win32", { OMB_DUCKDB_ARCH: "amd64" })).toThrow(/OMB_DUCKDB_ARCH/);
     expect(targetsFor("win32", {})).toEqual([{ platform: "win32", arch: "x64" }]);
   });
 });
@@ -216,6 +218,16 @@ describe("staging from an install", () => {
     };
     await expect(stageDuckdb({ root, targets: [{ platform: "win32", arch: "x64" }], pack: wrong, sign: false, log: null }))
       .rejects.toThrow(/is 9\.9\.9-r\.8; package\.json pins/);
+  });
+
+  it("stages win32-arm64 DuckDB and resvg while skipping unavailable @cursor/sdk", async () => {
+    const root = temporary("omb-duckdb-win-arm64-");
+    duckdbInstall(root, { version: PIN, platform: "win32", arch: "arm64", resvgVersion: RESVG_PIN, onePasswordVersion: OP_PIN, cursorSdkVersion: "1.5.3" });
+    const [tree] = await stageDuckdb({ root, targets: [{ platform: "win32", arch: "arm64" }], sign: false, log: null });
+    await verifyDuckdbTree(tree, "win32", "arm64", PIN, RESVG_PIN, OP_PIN, "1.5.3");
+    expect(fs.existsSync(path.join(tree, "node_modules", "@cursor"))).toBe(false);
+    expect(fs.existsSync(path.join(tree, "node_modules", "@duckdb", "node-bindings-win32-arm64", "duckdb.dll"))).toBe(true);
+    expect(fs.existsSync(path.join(tree, "node_modules", "@resvg", "resvg-js-win32-arm64-msvc", "resvgjs.win32-arm64-msvc.node"))).toBe(true);
   });
 
   it("never fetches node-api or node-bindings: those must be installed", async () => {

@@ -39,6 +39,21 @@ describe("electron-builder.yml linux targets", () => {
   });
 });
 
+describe("electron-builder.yml win targets", () => {
+  it("pins every win target to x64 and scopes native resources by ${arch}", () => {
+    const config = parse(readFileSync(new URL("../electron-builder.yml", import.meta.url), "utf8"));
+    for (const target of config.win.target) {
+      expect(target.arch).toBe("x64");
+      expect(target.target).toBeTypeOf("string");
+    }
+    for (const resource of config.win.extraResources) {
+      if (resource.from.startsWith("dist-native/")) {
+        expect(resource.from).toContain("${arch}");
+      }
+    }
+  });
+});
+
 function fixture() {
   const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "omb-after-pack-"));
   temporaryDirectories.push(appOutDir);

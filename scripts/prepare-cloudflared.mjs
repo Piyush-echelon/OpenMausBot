@@ -52,13 +52,22 @@ export const CLOUDFLARED_ASSETS = Object.freeze({
     binarySha256: "76b2805253d0d6ffacb092a7acfbee99e7af6917835c0c5410e23f3ef5052da2",
     archive: false,
   }),
+  // Cloudflare publishes no Windows ARM64 binary; Windows 11 on ARM runs the
+  // pinned x64 executable under Prism emulation.
+  "win32-arm64": Object.freeze({
+    name: "cloudflared-windows-amd64.exe",
+    sha256: "76b2805253d0d6ffacb092a7acfbee99e7af6917835c0c5410e23f3ef5052da2",
+    binarySha256: "76b2805253d0d6ffacb092a7acfbee99e7af6917835c0c5410e23f3ef5052da2",
+    binaryTarget: "win32-x64",
+    archive: false,
+  }),
 });
 
 export function targetsForHost(platform, env = process.env) {
   // Desktop package targets only. Self-hosted installs use --current instead.
   if (platform === "darwin") return ["darwin-arm64", "darwin-x64"];
   if (platform === "linux") return env.OMB_PACKAGE_LINUX_ARCH === "arm64" ? ["linux-arm64"] : ["linux-x64"];
-  if (platform === "win32") return ["win32-x64"];
+  if (platform === "win32") return env.OMB_PACKAGE_WIN_ARCH === "arm64" ? ["win32-arm64"] : ["win32-x64"];
   throw new Error(`Cloudflare Tunnel packaging is unsupported on ${platform}`);
 }
 
@@ -135,15 +144,13 @@ export function executableTarget(value) {
     if (machine === 183) return "linux-arm64";
   }
 
-  // PE32+ AMD64. e_lfanew points from the DOS header to PE\0\0.
+  // PE32+ AMD64 (0x8664) or ARM64 (0xaa64). e_lfanew points from the DOS header to PE\0\0.
   if (bytes.length >= 0x40 && bytes[0] === 0x4d && bytes[1] === 0x5a) {
     const pe = bytes.readUInt32LE(0x3c);
-    if (
-      pe <= bytes.length - 6 &&
-      bytes.subarray(pe, pe + 4).equals(Buffer.from([0x50, 0x45, 0, 0])) &&
-      bytes.readUInt16LE(pe + 4) === 0x8664
-    ) {
-      return "win32-x64";
+    if (pe <= bytes.length - 6 && bytes.subarray(pe, pe + 4).equals(Buffer.from([0x50, 0x45, 0, 0]))) {
+      const machine = bytes.readUInt16LE(pe + 4);
+      if (machine === 0x8664) return "win32-x64";
+      if (machine === 0xaa64) return "win32-arm64";
     }
   }
 
@@ -153,9 +160,10 @@ export function executableTarget(value) {
 export function verifyPinnedBinary(value, target) {
   const asset = CLOUDFLARED_ASSETS[target];
   if (!asset) throw new Error(`No pinned cloudflared asset for ${target}`);
+  const expectedTarget = asset.binaryTarget ?? target;
   const actualTarget = executableTarget(value);
-  if (actualTarget !== target) {
-    throw new Error(`cloudflared architecture mismatch (expected ${target}, received ${actualTarget})`);
+  if (actualTarget !== expectedTarget) {
+    throw new Error(`cloudflared architecture mismatch (expected ${expectedTarget}, received ${actualTarget})`);
   }
   return verifySha256(value, asset.binarySha256, `${target} cloudflared executable`);
 }

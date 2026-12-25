@@ -99,7 +99,19 @@ export function platformPackage(platform, arch) {
  *  platform-arch; the Electron targets map to these. */
 export const RESVG_SCOPE = "@resvg";
 export const RESVG_PACKAGE = "resvg-js";
-const RESVG_TARGETS = { "darwin-arm64": "darwin-arm64", "darwin-x64": "darwin-x64", "win32-x64": "win32-x64-msvc", "linux-x64": "linux-x64-gnu", "linux-arm64": "linux-arm64-gnu" };
+const RESVG_TARGETS = {
+  "darwin-arm64": "darwin-arm64",
+  "darwin-x64": "darwin-x64",
+  "win32-x64": "win32-x64-msvc",
+  "win32-arm64": "win32-arm64-msvc",
+  "linux-x64": "linux-x64-gnu",
+  "linux-arm64": "linux-arm64-gnu",
+};
+export function supportsCursorSdk(platform, arch) {
+  // @cursor/sdk publishes no win32-arm64 native package, and its x64 .node
+  // tree-sitter bindings cannot load inside an ARM64 Node process.
+  return !(platform === "win32" && arch === "arm64");
+}
 export function resvgPlatformPackage(platform, arch) {
   const target = RESVG_TARGETS[`${platform}-${arch}`];
   if (!target) throw new Error(`No resvg build for ${platform}-${arch}`);
@@ -178,7 +190,7 @@ export async function packedPackage(name, version, cache, scope = SCOPE) {
  *  build host's CPU for either image. */
 export function targetsFor(platform = process.platform, env = process.env) {
   if (platform === "darwin") return resolveCuaMacArches(env).map((arch) => ({ platform, arch }));
-  const arch = (platform === "linux" && env.OMB_DUCKDB_ARCH) || "x64";
+  const arch = ((platform === "linux" || platform === "win32") && env.OMB_DUCKDB_ARCH) || "x64";
   if (arch !== "x64" && arch !== "arm64") throw new Error(`OMB_DUCKDB_ARCH must be x64 or arm64; found ${arch}`);
   return [{ platform, arch }];
 }
@@ -196,7 +208,7 @@ function requireRegularFile(file) {
 /** A staged or packaged tree is complete, pinned, and holds only this
  *  platform's and arch's native code. */
 export async function verifyDuckdbTree(directory, platform, arch, version, resvgVersion = null, onePasswordVersion = null, cursorSdkVersion = null, claudeSdkVersion = null) {
-  if (cursorSdkVersion) verifyCursorSdkTree(directory, platform, arch, cursorSdkVersion);
+  if (cursorSdkVersion && supportsCursorSdk(platform, arch)) verifyCursorSdkTree(directory, platform, arch, cursorSdkVersion);
   if (claudeSdkVersion) verifyClaudeSdkTree(directory, claudeSdkVersion);
   const scope = join(directory, "node_modules", SCOPE);
   const native = platformPackage(platform, arch);
@@ -302,7 +314,7 @@ export async function stageDuckdb({
       if (!source) throw new Error(`${ONEPASSWORD_SCOPE}/${name} is not installed; run pnpm install`);
       cpSync(source, join(onePasswordScope, name), { recursive: true, dereference: true });
     }
-    if (cursorSdkVersion) {
+    if (cursorSdkVersion && supportsCursorSdk(platform, arch)) {
       const cursorScope = join(destination, "node_modules", CURSOR_SCOPE);
       mkdirSync(cursorScope, { recursive: true });
       for (const name of ["sdk", cursorPlatformPackage(platform, arch)]) {
