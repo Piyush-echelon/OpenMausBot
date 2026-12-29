@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  OpenMausBot supports pairing over plain HTTP on a local network
+  (e.g. http://192.168.1.20:8799) and localhost Termux harnesses
+  (http://127.0.0.1:8799), per docs/phone-web-app.md.
+  The app UI clearly warns users when connecting over plain HTTP to non-local hosts.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

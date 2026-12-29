@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.OpenMausBotTablet" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/omb_accent</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSurface">@color/omb_surface</item>
+        <item name="colorOnSurface">@color/omb_text</item>
+        <item name="android:windowBackground">@color/omb_bg</item>
+        <item name="android:statusBarColor">@color/omb_bg</item>
+        <item name="android:navigationBarColor">@color/omb_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

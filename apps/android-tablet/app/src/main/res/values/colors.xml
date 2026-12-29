@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="omb_bg">#121212</color>
+    <color name="omb_surface">#1A1A1D</color>
+    <color name="omb_surface_elevated">#232328</color>
+    <color name="omb_border">#2E2E35</color>
+    <color name="omb_text">#F5F5F7</color>
+    <color name="omb_text_muted">#A0A0AA</color>
+    <color name="omb_accent">#3B82F6</color>
+    <color name="omb_accent_soft">#1E3A5F</color>
+    <color name="omb_success">#22C55E</color>
+    <color name="omb_warning">#F59E0B</color>
+    <color name="omb_error">#EF4444</color>
+</resources>

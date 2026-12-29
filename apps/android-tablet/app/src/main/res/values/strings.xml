@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OpenMausBot</string>
+    <string name="connect_title">OpenMausBot for Android Tablets</string>
+    <string name="connect_subtitle">Connect to a running OpenMausBot server on your computer, tailnet, or locally inside Termux.</string>
+    <string name="termux_preset_title">This tablet (Termux)</string>
+    <string name="termux_preset_subtitle">http://127.0.0.1:8799 · Local harness on Android</string>
+    <string name="termux_setup_button">Termux setup guide</string>
+    <string name="url_hint">https://your-server or http://192.168.1.20:8799</string>
+    <string name="name_hint">Label (optional)</string>
+    <string name="connect_button">Test &amp; Connect</string>
+    <string name="saved_servers">Saved servers</string>
+    <string name="no_saved_servers">No saved servers yet. Connect above or start the local Termux harness.</string>
+    <string name="http_warning">Plain HTTP is only recommended on localhost (Termux) or your trusted home Wi-Fi.</string>
+    <string name="termux_guide_title">Run OpenMausBot locally in Termux</string>
+    <string name="termux_guide_body">To run the full OpenMausBot harness directly on this tablet:\n\n1. Install Termux from F-Droid or GitHub Releases.\n2. Run this command inside Termux:\n\npkg update -y &amp;&amp; pkg install -y nodejs-lts git\nnpm install -g openmausbot\nopenmausbot serve --host 127.0.0.1 --port 8799\n\n(You can also run apps/android-tablet/termux/setup-openmausbot-termux.sh from this repo.)\n\n3. Return here and tap \"This tablet (Termux)\".\n\nNote: Android cannot run desktop CUA control natively; bots can still use Cloud desktops, Local VMs, or remote computers.</string>
+    <string name="copy_command">Copy command</string>
+    <string name="copied_toast">Copied to clipboard</string>
+    <string name="open_controls">Open tablet controls</string>
+    <string name="action_switch_server">Switch server</string>
+    <string name="action_reload">Reload</string>
+    <string name="action_open_browser">Open in browser</string>
+    <string name="action_copy_url">Copy URL</string>
+    <string name="action_keep_awake_on">Keep screen awake: ON</string>
+    <string name="action_keep_awake_off">Keep screen awake: OFF</string>
+    <string name="action_zoom">Zoom (%1$d%%)</string>
+    <string name="action_termux_guide">Termux local server guide</string>
+    <string name="remove_server">Remove</string>
+    <string name="connecting">Checking %1$s…</string>
+    <string name="health_failed">Could not reach OpenMausBot at %1$s (%2$s). Connect anyway?</string>
+    <string name="connect_anyway">Connect anyway</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="download_started">Downloading %1$s…</string>
+    <string name="invalid_url">Enter a valid http:// or https:// server address.</string>
+</resources>
