@@ -183,6 +183,8 @@ win:
     # on a Windows ARM64 host, whose CLI arch overrides this list.
     - target: nsis
       arch: x64
+    - target: msi
+      arch: x64
     - target: zip
       arch: x64
   icon: build/icon.ico
@@ -219,6 +221,14 @@ nsis:
   # STABLE filename, so ship a second copy named OpenMausBot-setup.exe on the
   # release — the same trick as OpenMausBot.dmg beside OpenMausBot-${version}.dmg.
   artifactName: OpenMausBot-${version}-setup.${ext}
+
+msi:
+  oneClick: true
+  perMachine: false
+  shortcutName: OpenMausBot
+  # electron-builder 26 bundles WiX 4.0.0.5512.2, which emits an x64 MSI wrapper
+  # for arm64 builds installing the native arm64 app payload.
+  artifactName: OpenMausBot-${version}-${arch}.${ext}
 
 linux:
   target:

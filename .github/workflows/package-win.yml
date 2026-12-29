@@ -73,7 +73,7 @@ jobs:
           echo "arch:    ${{ matrix.arch }}"
           echo "version: $(node -p "require('./package.json').version")"
           echo "commit:  $(git rev-parse HEAD)"
-          ls -lh release/*.exe release/*.yml 2>/dev/null || true
+          ls -lh release/*.exe release/*.msi release/*.yml 2>/dev/null || true
       # Three things silently produce an installer that builds fine and is
       # broken in the field, and none of them can be checked from the Mac the
       # release is cut on — the artifact carries only the .exe. So assert them
@@ -165,6 +165,7 @@ jobs:
           path: |
             release/*.exe
             release/*.exe.blockmap
+            release/*.msi
             release/latest.yml
           if-no-files-found: error
           retention-days: 14
