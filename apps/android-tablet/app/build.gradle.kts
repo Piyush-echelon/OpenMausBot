@@ -13,6 +13,19 @@ android {
         targetSdk = 35
         versionCode = 217
         versionName = "0.1.217"
+
+        // Embedded Node 24.22.1 runtime targets arm64-v8a (all modern Android tablets).
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Required so Android extracts libdshnode.so (PIE Node 24 launcher) into
+            // the executable nativeLibraryDir, bypassing Android 10+ filesDir noexec.
+            useLegacyPackaging = true
+        }
     }
 
     buildTypes {

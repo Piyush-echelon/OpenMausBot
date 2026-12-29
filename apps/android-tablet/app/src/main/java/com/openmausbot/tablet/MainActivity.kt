@@ -10,9 +10,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Message
+import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -27,6 +29,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,6 +38,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.openmausbot.tablet.OpenMausBotServerService.EngineState
 import com.openmausbot.tablet.databinding.ActivityMainBinding
 import com.openmausbot.tablet.databinding.ItemSavedServerBinding
 import java.util.concurrent.Executors
@@ -47,6 +52,15 @@ class MainActivity : AppCompatActivity() {
     private var currentServerUrl: String? = null
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingPermissionRequest: PermissionRequest? = null
+    private var waitingForLocalEngine = false
+
+    private val engineListener = OpenMausBotServerService.StateListener { state, message ->
+        runOnUiThread { handleEngineState(state, message) }
+    }
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { /* Notification denial does not block the embedded server. */ }
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -94,12 +108,18 @@ class MainActivity : AppCompatActivity() {
         configureWebView()
         wireConnectUi()
         wireBackNavigation()
+        OpenMausBotServerService.addListener(engineListener)
 
         val deepLinkUrl = extractDeepLinkUrl(intent)
+        val lastUrl = ServerConfig.getLastUrl(this)
         when {
             deepLinkUrl != null -> connectWithHealthCheck(deepLinkUrl, ServerConfig.defaultLabelForUrl(deepLinkUrl))
-            ServerConfig.getLastUrl(this) != null -> {
-                val lastUrl = ServerConfig.getLastUrl(this)!!
+            lastUrl != null && lastUrl != OpenMausBotServerService.LOCAL_SERVER_URL -> {
+                binding.urlInput.setText(lastUrl)
+                openWorkspace(lastUrl)
+            }
+            OpenMausBotServerService.hasEmbeddedRuntime(this) -> startEmbeddedEngineAndOpen()
+            lastUrl != null -> {
                 binding.urlInput.setText(lastUrl)
                 openWorkspace(lastUrl)
             }
@@ -125,6 +145,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        OpenMausBotServerService.removeListener(engineListener)
         executor.shutdownNow()
         binding.webView.stopLoading()
         binding.webView.destroy()
@@ -153,6 +174,49 @@ class MainActivity : AppCompatActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    private fun startEmbeddedEngineAndOpen() {
+        requestNotificationsIfNeeded()
+        waitingForLocalEngine = true
+        ServerConfig.setLastUrl(this, OpenMausBotServerService.LOCAL_SERVER_URL)
+        binding.connectContainer.visibility = View.GONE
+        binding.workspaceContainer.visibility = View.GONE
+        binding.startupOverlay.visibility = View.VISIBLE
+        binding.startupSpinner.visibility = View.VISIBLE
+        binding.startupActions.visibility = View.GONE
+        binding.startupStatus.setText(R.string.startup_subtitle)
+        OpenMausBotServerService.start(this)
+    }
+
+    private fun handleEngineState(state: EngineState, message: String) {
+        if (!waitingForLocalEngine) return
+        when (state) {
+            EngineState.STARTING -> {
+                binding.startupSpinner.visibility = View.VISIBLE
+                binding.startupActions.visibility = View.GONE
+                binding.startupStatus.text = message.ifBlank { getString(R.string.startup_subtitle) }
+            }
+            EngineState.READY -> {
+                waitingForLocalEngine = false
+                binding.startupOverlay.visibility = View.GONE
+                openWorkspace(OpenMausBotServerService.LOCAL_SERVER_URL)
+            }
+            EngineState.ERROR -> {
+                binding.startupSpinner.visibility = View.GONE
+                binding.startupActions.visibility = View.VISIBLE
+                binding.startupStatus.text = message.ifBlank { getString(R.string.engine_error_title) }
+            }
+            EngineState.STOPPED -> Unit
+        }
+    }
+
+    private fun requestNotificationsIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !hasPermission(Manifest.permission.POST_NOTIFICATIONS)
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     private fun applyConnectCardWidth() {
         val density = resources.displayMetrics.density
         val maxPx = (720f * density).toInt()
@@ -165,7 +229,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun wireConnectUi() {
         binding.termuxPresetCard.setOnClickListener {
-            connectWithHealthCheck(ServerConfig.TERMUX_LOCAL_URL, "This tablet (Termux)")
+            if (OpenMausBotServerService.hasEmbeddedRuntime(this)) {
+                startEmbeddedEngineAndOpen()
+            } else {
+                connectWithHealthCheck(ServerConfig.TERMUX_LOCAL_URL, "This tablet (Termux)")
+            }
         }
         binding.termuxGuideButton.setOnClickListener {
             showTermuxGuide()
@@ -183,6 +251,18 @@ class MainActivity : AppCompatActivity() {
         }
         binding.controlsFab.setOnClickListener {
             showTabletControlsMenu()
+        }
+        binding.startupRetryButton.setOnClickListener {
+            waitingForLocalEngine = true
+            binding.startupSpinner.visibility = View.VISIBLE
+            binding.startupActions.visibility = View.GONE
+            binding.startupStatus.setText(R.string.startup_subtitle)
+            OpenMausBotServerService.restart(this)
+        }
+        binding.startupLogsButton.setOnClickListener { showServerLogsDialog() }
+        binding.startupRemoteButton.setOnClickListener {
+            waitingForLocalEngine = false
+            showConnectHub()
         }
         refreshSavedServers()
     }
@@ -375,6 +455,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun openWorkspace(url: String) {
         currentServerUrl = url
+        binding.startupOverlay.visibility = View.GONE
         binding.connectContainer.visibility = View.GONE
         binding.workspaceContainer.visibility = View.VISIBLE
         if (binding.webView.url?.startsWith(url) != true) {
@@ -383,7 +464,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showConnectHub() {
+        waitingForLocalEngine = false
         refreshSavedServers()
+        binding.startupOverlay.visibility = View.GONE
         binding.workspaceContainer.visibility = View.GONE
         binding.connectContainer.visibility = View.VISIBLE
         currentServerUrl?.let { binding.urlInput.setText(it) }
@@ -411,28 +494,66 @@ class MainActivity : AppCompatActivity() {
     private fun showTabletControlsMenu() {
         val awake = ServerConfig.isKeepScreenAwake(this)
         val zoom = ServerConfig.getTextZoom(this)
-        val items = arrayOf(
-            getString(R.string.action_switch_server),
-            getString(R.string.action_reload),
-            getString(R.string.action_open_browser),
-            getString(R.string.action_copy_url),
-            getString(if (awake) R.string.action_keep_awake_on else R.string.action_keep_awake_off),
-            getString(R.string.action_zoom, zoom),
-            getString(R.string.action_termux_guide),
+        val cuaOn = MausAccessibilityService.isEnabled()
+        val hasLocal = OpenMausBotServerService.hasEmbeddedRuntime(this)
+
+        val entries = mutableListOf<Pair<String, () -> Unit>>()
+        if (hasLocal) {
+            entries.add(getString(R.string.action_use_local_engine) to { startEmbeddedEngineAndOpen() })
+            entries.add(getString(R.string.action_restart_engine) to {
+                waitingForLocalEngine = true
+                binding.workspaceContainer.visibility = View.GONE
+                binding.startupOverlay.visibility = View.VISIBLE
+                binding.startupSpinner.visibility = View.VISIBLE
+                binding.startupActions.visibility = View.GONE
+                OpenMausBotServerService.restart(this)
+            })
+            entries.add(getString(R.string.action_server_logs) to { showServerLogsDialog() })
+        }
+        entries.add(
+            getString(if (cuaOn) R.string.action_cua_on else R.string.action_cua_off) to {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            },
         )
+        entries.add(getString(R.string.action_remote_server) to { showConnectHub() })
+        entries.add(getString(R.string.action_reload) to { binding.webView.reload() })
+        entries.add(getString(R.string.action_open_browser) to {
+            currentServerUrl?.let { openExternalUrl(Uri.parse(binding.webView.url ?: it)) }
+        })
+        entries.add(getString(R.string.action_copy_url) to {
+            copyToClipboard("OpenMausBot URL", binding.webView.url ?: currentServerUrl.orEmpty())
+        })
+        entries.add(
+            getString(if (awake) R.string.action_keep_awake_on else R.string.action_keep_awake_off) to {
+                toggleKeepScreenAwake()
+            },
+        )
+        entries.add(getString(R.string.action_zoom, zoom) to { showZoomPicker() })
+        entries.add(getString(R.string.action_termux_guide) to { showTermuxGuide() })
+
+        val labels = entries.map { it.first }.toTypedArray()
         MaterialAlertDialogBuilder(this)
             .setTitle(currentServerUrl ?: getString(R.string.app_name))
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> showConnectHub()
-                    1 -> binding.webView.reload()
-                    2 -> currentServerUrl?.let { openExternalUrl(Uri.parse(binding.webView.url ?: it)) }
-                    3 -> copyToClipboard("OpenMausBot URL", binding.webView.url ?: currentServerUrl.orEmpty())
-                    4 -> toggleKeepScreenAwake()
-                    5 -> showZoomPicker()
-                    6 -> showTermuxGuide()
-                }
-            }
+            .setItems(labels) { _, which -> entries[which].second() }
+            .show()
+    }
+
+    private fun showServerLogsDialog() {
+        val logs = OpenMausBotServerService.recentLogs()
+        val scroll = ScrollView(this)
+        val textView = TextView(this).apply {
+            text = logs
+            textSize = 11f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setPadding(48, 32, 48, 32)
+            setTextIsSelectable(true)
+        }
+        scroll.addView(textView)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.action_server_logs)
+            .setView(scroll)
+            .setNeutralButton(R.string.copy_command) { _, _ -> copyToClipboard("OpenMausBot logs", logs) }
+            .setPositiveButton(R.string.close, null)
             .show()
     }
 

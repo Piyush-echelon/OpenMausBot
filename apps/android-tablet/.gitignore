@@ -1,6 +1,11 @@
 .gradle/
+.cache/
 build/
 app/build/
+app/src/main/jniLibs/
+app/src/main/assets/omb-ui/
+app/src/main/assets/omb-server/
+app/src/main/assets/omb-runtime-version.txt
 local.properties
 *.keystore
 *.jks

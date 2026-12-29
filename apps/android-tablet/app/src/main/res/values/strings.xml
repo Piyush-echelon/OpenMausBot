@@ -33,4 +33,17 @@
     <string name="close">Close</string>
     <string name="download_started">Downloading %1$s…</string>
     <string name="invalid_url">Enter a valid http:// or https:// server address.</string>
+    <string name="engine_starting">Starting embedded OpenMausBot engine…</string>
+    <string name="engine_running">Running locally at %1$s</string>
+    <string name="engine_error_title">Local engine error</string>
+    <string name="action_stop_engine">Stop</string>
+    <string name="action_restart_engine">Restart local engine</string>
+    <string name="action_server_logs">Server logs</string>
+    <string name="action_cua_on">Android screen control (CUA): ON</string>
+    <string name="action_cua_off">Android screen control (CUA): OFF</string>
+    <string name="action_remote_server">Connect to remote server</string>
+    <string name="action_use_local_engine">Use built-in local engine</string>
+    <string name="accessibility_service_label">OpenMausBot Screen Control</string>
+    <string name="accessibility_service_description">Lets OpenMausBot inspect the active screen layout, tap, swipe, type text, press Back/Home/Recents, and take screenshots when you ask a bot to control this tablet.</string>
+    <string name="startup_subtitle">Launching the embedded Node 24 harness on this tablet…</string>
 </resources>
