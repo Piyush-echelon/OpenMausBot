@@ -36,7 +36,7 @@ export function packageWindowsArm64({
     "--publish",
     "never",
     "-c.nsis.artifactName=OpenMausBot-${version}-arm64-setup.${ext}",
-    "-c.msi.artifactName=OpenMausBot-${version}-arm64.${ext}",
+    "-c.msiWrapped.artifactName=OpenMausBot-${version}-arm64-setup.${ext}",
   ]);
   return spawn(eb.command, eb.args, { env, stdio: "inherit" });
 }

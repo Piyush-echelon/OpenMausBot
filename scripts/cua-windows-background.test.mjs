@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { createBackgroundExecutable } from "./cua-windows-background.mjs";
 
 const pe = 128, optional = pe + 24, section = optional + 240;
-function image(signed = true) {
+function image(signed = true, machine = 0x8664) {
   const bytes = Buffer.alloc(signed ? 1040 : 1025);
   bytes.write("MZ");
   bytes.writeUInt32LE(pe, 60);
   bytes.write("PE\0\0", pe);
-  bytes.writeUInt16LE(0x8664, pe + 4);
+  bytes.writeUInt16LE(machine, pe + 4);
   bytes.writeUInt16LE(1, pe + 6);
   bytes.writeUInt16LE(240, pe + 20);
   bytes.writeUInt16LE(0x20b, optional);
@@ -26,8 +26,13 @@ function image(signed = true) {
 }
 
 describe("background CUA executable", () => {
-  it.each([true, false])("preserves executable bytes, entry point and original (signed=%s)", signed => {
-    const source = image(signed), original = Buffer.from(source);
+  it.each([
+    [true, 0x8664],
+    [false, 0x8664],
+    [true, 0xaa64],
+    [false, 0xaa64],
+  ])("preserves executable bytes, entry point and original (signed=%s, machine=0x%s)", (signed, machine) => {
+    const source = image(signed, machine), original = Buffer.from(source);
     const result = createBackgroundExecutable(source);
     expect(source).toEqual(original);
     expect(result.length).toBe(signed ? 1032 : 1025);
@@ -51,7 +56,7 @@ describe("background CUA executable", () => {
     ["missing DOS header", b => b.fill(0, 0, 2)],
     ["bad PE offset", b => b.writeUInt32LE(0xffffffff, 60)],
     ["missing PE signature", b => b.fill(0, pe, pe + 4)],
-    ["wrong architecture", b => b.writeUInt16LE(0xaa64, pe + 4)],
+    ["wrong architecture", b => b.writeUInt16LE(0x014c, pe + 4)],
     ["PE32 image", b => b.writeUInt16LE(0x10b, optional)],
     ["short optional header", b => b.writeUInt16LE(100, pe + 20)],
     ["truncated section table", b => b.writeUInt16LE(90, pe + 6)],

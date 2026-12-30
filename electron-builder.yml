@@ -183,7 +183,7 @@ win:
     # on a Windows ARM64 host, whose CLI arch overrides this list.
     - target: nsis
       arch: x64
-    - target: msi
+    - target: msiWrapped
       arch: x64
     - target: zip
       arch: x64
@@ -222,13 +222,13 @@ nsis:
   # release — the same trick as OpenMausBot.dmg beside OpenMausBot-${version}.dmg.
   artifactName: OpenMausBot-${version}-setup.${ext}
 
-msi:
+msiWrapped:
   oneClick: true
   perMachine: false
   shortcutName: OpenMausBot
-  # electron-builder 26 bundles WiX 4.0.0.5512.2, which emits an x64 MSI wrapper
-  # for arm64 builds installing the native arm64 app payload.
-  artifactName: OpenMausBot-${version}-${arch}.${ext}
+  # Wraps the built NSIS .exe inside an MSI so WiX 4 never trips on extensionless
+  # UI assets (LGHT0103). Matches nsis.artifactName so getExeSourcePath finds it.
+  artifactName: OpenMausBot-${version}-setup.${ext}
 
 linux:
   target:

@@ -50,7 +50,7 @@ describe("prepareWindowsPackage", () => {
         "--publish",
         "never",
         "-c.nsis.artifactName=OpenMausBot-${version}-arm64-setup.${ext}",
-        "-c.msi.artifactName=OpenMausBot-${version}-arm64.${ext}",
+        "-c.msiWrapped.artifactName=OpenMausBot-${version}-arm64-setup.${ext}",
       ]),
       expect.anything(),
     );
