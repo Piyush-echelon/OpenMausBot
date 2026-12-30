@@ -97,7 +97,12 @@ async function main() {
   cpSync(distServerDir, serverOut, { recursive: true });
 
   const pkg = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8"));
-  const stamp = `${pkg.version}+${NODE_RELEASE_TAG}`;
+  const contentHash = createHash("sha256")
+    .update(readFileSync(join(uiOut, "index.html")))
+    .update(readFileSync(join(serverOut, "index.js")))
+    .digest("hex")
+    .slice(0, 12);
+  const stamp = `${pkg.version}+${NODE_RELEASE_TAG}+${contentHash}`;
   writeFileSync(join(assetsDir, "omb-runtime-version.txt"), `${stamp}\n`);
   console.log(`Staged UI + server assets (stamp: ${stamp})`);
 }

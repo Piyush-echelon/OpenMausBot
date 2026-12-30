@@ -4,7 +4,8 @@
 // written changes nothing; or, with --out -, to standard output when that is a pipe or a file. Never to a terminal, and
 // never in --json output.
 import { randomBytes } from "node:crypto";
-import { closeSync, constants, fchmodSync, linkSync, lstatSync, openSync, renameSync, statSync, unlinkSync, writeSync } from "node:fs";
+import { closeSync, constants, fchmodSync, lstatSync, openSync, renameSync, statSync, unlinkSync, writeSync } from "node:fs";
+import { publishExclusiveSync } from "../publish-exclusive.ts";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { isatty } from "node:tty";
@@ -87,7 +88,7 @@ function writeKeys(keys: Keys, botId: string, issued: Issued): void {
     writeSync(keys.fd, text);
     closeSync(keys.fd);
     if (keys.force) renameSync(keys.partial, keys.path);
-    else { linkSync(keys.partial, keys.path); unlinkSync(keys.partial); }
+    else { publishExclusiveSync(keys.partial, keys.path); unlinkSync(keys.partial); }
   } catch (error) {
     dropKeys(keys);
     const rescue = join(tmpdir(), `openmausbot-keys-${botId}-${randomBytes(6).toString("hex")}.json`);

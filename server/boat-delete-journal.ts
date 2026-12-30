@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { publishExclusiveSync } from "./publish-exclusive.ts";
 import { join } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
@@ -253,7 +254,7 @@ function publishReaper(path: string, owner: JournalReaperOwner): boolean {
   }
   try {
     try {
-      linkSync(candidate, path);
+      publishExclusiveSync(candidate, path);
       return true;
     } catch (error) {
       if ((error as NodeJS.ErrnoException)?.code === "EEXIST") return false;
@@ -327,7 +328,7 @@ function acquireJournalLock(): JournalLockOwner {
   try {
     for (;;) {
       try {
-        linkSync(candidate, LOCK_FILE);
+        publishExclusiveSync(candidate, LOCK_FILE);
         return owner;
       } catch (error) {
         if ((error as NodeJS.ErrnoException)?.code !== "EEXIST") {

@@ -4,13 +4,13 @@ import {
   closeSync,
   existsSync,
   fsyncSync,
-  linkSync,
   mkdirSync,
   openSync,
   readFileSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { publishExclusiveSync } from "./publish-exclusive.ts";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -66,8 +66,8 @@ export function loadEnvironmentId(dataDir: string): string {
     descriptor = undefined;
 
     try {
-      // A hard link publishes atomically without replacing, unlike rename, which overwrites on POSIX.
-      linkSync(temporaryFile, file);
+      // A hard link publishes atomically without replacing (COPYFILE_EXCL fallback on Android SELinux).
+      publishExclusiveSync(temporaryFile, file);
       return id;
     } catch (error) {
       if (!hasCode(error, "EEXIST")) throw error;

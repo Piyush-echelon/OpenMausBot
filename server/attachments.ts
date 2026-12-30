@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   createReadStream,
-  linkSync,
   lstatSync,
   mkdirSync,
   readdirSync,
@@ -10,7 +9,8 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { link, lstat, open, unlink } from "node:fs/promises";
+import { lstat, open, unlink } from "node:fs/promises";
+import { publishExclusive, publishExclusiveSync } from "./publish-exclusive.ts";
 import type { ReadStream } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { FILE_MAX_BYTES, PREVIEW_MAX_BYTES } from "../shared/upload-limits.ts";
@@ -588,7 +588,7 @@ export async function saveFile(
       closed = true;
       try {
         const accountingVersion = attachmentAccountingVersion;
-        await link(partialPath, path);
+        await publishExclusive(partialPath, path);
         addCommittedBytes(bytes, accountingVersion);
         await unlink(partialPath);
       } catch (error) {
@@ -676,7 +676,7 @@ export async function saveNamedAttachment(name: string, chunks: AsyncIterable<Ui
     await file.close();
     file = undefined;
     const accountingVersion = attachmentAccountingVersion;
-    try { await link(partialPath, path); }
+    try { await publishExclusive(partialPath, path); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code === "EEXIST") {
         const raced = await lstat(path).catch(() => null);
@@ -727,7 +727,7 @@ export function saveImage(bytes: Buffer, mime: string, requestedUploadId?: strin
   try {
     writeFileSync(partialPath, bytes, { mode: 0o600, flag: "wx" });
     try {
-      linkSync(partialPath, path);
+      publishExclusiveSync(partialPath, path);
       addCommittedBytes(bytes.byteLength);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
@@ -783,7 +783,7 @@ export function saveAudio(bytes: Buffer, mime: string): SavedAttachment {
   try {
     writeFileSync(partialPath, bytes, { mode: 0o600, flag: "wx" });
     try {
-      linkSync(partialPath, path);
+      publishExclusiveSync(partialPath, path);
       addCommittedBytes(bytes.byteLength);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;

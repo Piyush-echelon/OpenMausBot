@@ -1,8 +1,23 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { constants, copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir, hostname, uptime } from "node:os";
 import { dirname, join, posix } from "node:path";
+
+const LINK_FALLBACK_CODES = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "EXDEV", "ENOSYS", "EINVAL", "EMLINK"]);
+
+/** Atomic create-if-not-exists publish: uses linkSync, falling back to COPYFILE_EXCL (O_CREAT|O_EXCL)
+ * on filesystems without hardlinks or on Android SELinux where untrusted_app denies link() with EACCES. */
+function publishExclusiveSync(from, to) {
+  try {
+    linkSync(from, to);
+  } catch (error) {
+    const code = error?.code;
+    const androidEacces = code === "EACCES" && process.platform === "android";
+    if (!LINK_FALLBACK_CODES.has(code) && !androidEacces) throw error;
+    copyFileSync(from, to, constants.COPYFILE_EXCL);
+  }
+}
 
 const LEASE_NAME = "openmausbot-server.lease";
 const DELEGATED_CHILD_DIR = ".openmausbot-server-child";
@@ -509,7 +524,7 @@ function publishRecord(path, record, prepareMessage, acquireMessage) {
   }
   try {
     try {
-      linkSync(candidatePath, path);
+      publishExclusiveSync(candidatePath, path);
       return true;
     } catch (error) {
       if (error?.code === "EEXIST") return false;
@@ -700,7 +715,7 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
   try {
     for (;;) {
       try {
-        linkSync(candidatePath, leasePath);
+        publishExclusiveSync(candidatePath, leasePath);
         acquired = true;
         break;
       } catch (error) {
