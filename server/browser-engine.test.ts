@@ -679,6 +679,7 @@ describe("finding the browser engine", () => {
       bytes: 13806080, sha256: "33bee834f6a6072ec8688b0914726e0262874d758f69f27e8baf7eaac6b5ed15",
     });
     expect(agentBrowserReleaseVersion(asset)).toBe("0.36.0-omb.1");
+    expect(resolveAgentBrowserReleaseAsset("win32", "arm64")).toEqual(asset);
     expect(browserBundleSpec("win32-x64").engine).toEqual({
       version: asset.version, asset: asset.asset, url: asset.url,
       bytes: asset.bytes, sha256: asset.sha256, executable: "agent-browser.exe",
@@ -716,7 +717,11 @@ describe("finding the browser engine", () => {
     const files = new Set([bundle.directory, bundle.engine, bundle.chrome, bundle.manifest, bundle.licenses]);
     const options = { env, platform: platform as NodeJS.Platform, arch, exists: (p: string) => files.has(p) };
     expect(resolveAgentBrowserBinary(options)).toBe(bundle.engine);
-    expect(browserEngineStatus(options)).toMatchObject({ kind: "ready", binaryPath: bundle.engine });
+    expect(browserEngineStatus(options)).toMatchObject({
+      kind: "ready",
+      binaryPath: bundle.engine,
+      version: browserBundleSpec(target).engine.version,
+    });
     files.delete(bundle.chrome);
     expect(resolveAgentBrowserBinary(options)).toBeNull();
     expect(browserEngineStatus(options)).toMatchObject({ kind: "unavailable", installable: false, reason: expect.stringContaining("Reinstall") });

@@ -72,6 +72,9 @@ export function agentBrowserReleaseVersion(asset: AgentBrowserReleaseAsset | nul
 function linuxFamilyKey(platform: NodeJS.Platform, arch: string, musl: boolean): string {
   if (platform === "android") return `linux-musl-${arch}`;
   if (platform === "linux" && musl) return `linux-musl-${arch}`;
+  // agent-browser publishes no Windows ARM64 binary; Windows 11 on ARM runs the
+  // native-verified win32-x64 revision under Prism emulation.
+  if (platform === "win32" && arch === "arm64") return "win32-x64";
   return `${platform}-${arch}`;
 }
 
