@@ -179,8 +179,9 @@ dmg:
 win:
   target:
     # CI's x64 job stages natives for the host arch only, so the target list
-    # stays single-arch; arm64 packages come from `electron-builder --win --arm64`
-    # on a Windows ARM64 host, whose CLI arch overrides this list.
+    # stays single-arch; arm64 packages pass explicit target names
+    # (`--win nsis msiWrapped zip --arm64`) via scripts/prepare-windows-package.mjs
+    # so electron-builder does not also expand these x64 entries.
     - target: nsis
       arch: x64
     - target: msiWrapped

@@ -32,6 +32,9 @@ export function packageWindowsArm64({
   packageWinArch(platform, arch, { ...env, OMB_PACKAGE_WIN_ARCH: "arm64" });
   const eb = resolveCliSpawn("electron-builder", [
     "--win",
+    "nsis",
+    "msiWrapped",
+    "zip",
     "--arm64",
     "--publish",
     "never",

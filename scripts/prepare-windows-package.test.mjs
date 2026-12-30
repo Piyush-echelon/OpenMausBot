@@ -39,13 +39,16 @@ describe("prepareWindowsPackage", () => {
     );
   });
 
-  it("passes literal artifactName template directly to electron-builder when packing", () => {
+  it("passes explicit targets and literal artifactName templates to electron-builder when packing", () => {
     const spawn = vi.fn(() => ({ status: 0 }));
     packageWindowsArm64({ platform: "win32", arch: "arm64", env: {}, spawn });
     expect(spawn).toHaveBeenCalledWith(
       expect.any(String),
       expect.arrayContaining([
         "--win",
+        "nsis",
+        "msiWrapped",
+        "zip",
         "--arm64",
         "--publish",
         "never",
