@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import java.io.BufferedReader
 import java.io.File
@@ -334,6 +335,7 @@ class OpenMausBotServerService : Service() {
         }
 
         private fun appendLog(line: String) {
+            Log.i("OpenMausBotServer", line)
             synchronized(logLines) {
                 if (logLines.size >= MAX_LOG_LINES) logLines.removeFirst()
                 logLines.addLast(line)

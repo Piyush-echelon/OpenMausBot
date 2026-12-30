@@ -50,3 +50,66 @@ jobs:
           path: apps/android-tablet/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+  emulator-smoke:
+    name: Smoke-test APK on arm64-v8a emulator
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: openmausbot-android-tablet-debug-apk
+          path: apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: arm64-v8a
+          target: google_apis
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            mkdir -p smoke-artifacts
+            adb install -r apk/app-debug.apk
+            adb logcat -c
+            adb shell am start -W -n com.openmausbot.tablet.debug/com.openmausbot.tablet.MainActivity
+            adb forward tcp:18799 tcp:8799
+
+            status=1
+            for i in $(seq 1 60); do
+              if curl -fsS --max-time 2 http://127.0.0.1:18799/api/health > smoke-artifacts/health.json 2>/dev/null; then
+                echo "Embedded server answered /api/health after ${i} checks:"
+                cat smoke-artifacts/health.json
+                status=0
+                break
+              fi
+              logs=$(adb logcat -d -s OpenMausBotServer:I || true)
+              if echo "$logs" | grep -qE "ERROR:|DataDirLeaseError|EACCES|exited with code"; then
+                echo "::error::Embedded server failed during startup"
+                break
+              fi
+              sleep 2
+            done
+
+            # Give the WebView a moment to render after the server responds
+            if [ "$status" -eq 0 ]; then
+              sleep 5
+              curl -fsS http://127.0.0.1:18799/ | grep -q 'id="root"' || {
+                echo "::error::GET / did not serve OpenMausBot UI root"
+                status=1
+              }
+            fi
+
+            adb exec-out screencap -p > smoke-artifacts/emulator-screenshot.png || true
+            adb logcat -d > smoke-artifacts/emulator-logcat.txt || true
+            adb logcat -d -s OpenMausBotServer:I AndroidRuntime:E || true
+            adb forward --remove tcp:18799 || true
+            exit "$status"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: openmausbot-android-emulator-smoke
+          path: smoke-artifacts/
+          if-no-files-found: warn
+          retention-days: 14
