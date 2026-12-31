@@ -458,6 +458,23 @@ class MainActivity : AppCompatActivity() {
         binding.startupOverlay.visibility = View.GONE
         binding.connectContainer.visibility = View.GONE
         binding.workspaceContainer.visibility = View.VISIBLE
+        if (url == OpenMausBotServerService.LOCAL_SERVER_URL && !LocalBrowserSession.hasSessionCookie(url)) {
+            executor.execute {
+                val result = runCatching { LocalBrowserSession.ensurePaired(url) }
+                runOnUiThread {
+                    if (currentServerUrl != url) return@runOnUiThread
+                    result.onFailure {
+                        Toast.makeText(
+                            this,
+                            it.message ?: "Failed to sign in to local server",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                    binding.webView.loadUrl(url)
+                }
+            }
+            return
+        }
         if (binding.webView.url?.startsWith(url) != true) {
             binding.webView.loadUrl(url)
         }

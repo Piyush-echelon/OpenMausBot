@@ -149,6 +149,7 @@ class OpenMausBotServerService : Service() {
                     val health = ServerHealthChecker.check(LOCAL_SERVER_URL)
                     if (health.ok) {
                         appendLog("Embedded server ready ($LOCAL_SERVER_URL)")
+                        LocalBrowserSession.ensurePaired(LOCAL_SERVER_URL) { appendLog(it) }
                         updateState(EngineState.READY, LOCAL_SERVER_URL)
                         updateNotification(getString(R.string.engine_running, LOCAL_SERVER_URL))
                         return@execute
